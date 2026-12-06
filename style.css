@@ -1,0 +1,493 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0d0d0d;
+  overflow: hidden;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* The 1024x768 "screen". app.js scales it to fit the browser window. */
+#desktop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1024px;
+  height: 768px;
+  overflow: hidden;
+  transform-origin: 0 0;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  font-family: "Microsoft Sans Serif", "MS Sans Serif", Tahoma, Verdana, Arial, sans-serif;
+  -webkit-font-smoothing: none;
+}
+#desktop.upscaled img { image-rendering: pixelated; }
+#desktop.help-mode,
+#desktop.help-mode * { cursor: help !important; }
+#desktop.is-rubbing,
+#desktop.is-rubbing * {
+  cursor: -webkit-grabbing !important;
+  cursor: grabbing !important;
+}
+#desktop.is-moving,
+#desktop.is-moving * {
+  cursor: move !important;
+}
+
+/* Pictures never take pointer events themselves: app.js does per-pixel hit testing,
+   so transparent parts of the body-part images don't block what is underneath. */
+#desktop img {
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.bg { position: absolute; left: 0; top: 0; }
+
+/* ---------- Windows 95/98 real window chrome ---------- */
+.win {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: translate;
+}
+.win .child {
+  position: absolute;
+  will-change: transform;
+}
+.win.is-min { visibility: hidden; }
+
+.win-frame {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  background: #c0c0c0;
+  border: 1px solid;
+  border-color: #c0c0c0 #000000 #000000 #c0c0c0;
+  box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #808080;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+}
+
+.win-titlebar {
+  height: 18px;
+  flex: none;
+  background: #000080;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  padding: 0 2px 0 3px;
+}
+.win-title {
+  flex: 1;
+  font: 700 11px/18px "Microsoft Sans Serif", "MS Sans Serif", Tahoma, Verdana, Arial, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.win-btns {
+  display: flex;
+  gap: 2px;
+  margin-left: 4px;
+}
+.win-btn {
+  width: 16px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #c0c0c0;
+  box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000, inset -2px -2px 0 #808080;
+  display: grid;
+  place-items: center;
+  cursor: default;
+  pointer-events: auto;
+}
+.win-btn img {
+  image-rendering: pixelated;
+}
+.win-btn:active {
+  box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #ffffff, inset 2px 2px 0 #808080;
+}
+.win-btn:active img {
+  transform: translate(1px, 1px);
+}
+.win-btn:focus { outline: none; }
+
+.win-body {
+  flex: 1;
+  position: relative;
+  background: #ecf5ff;
+}
+.win-frame-gray .win-body {
+  background: #c0c0c0;
+}
+
+/* ---------- ENA Properties dialog ---------- */
+#props-ui {
+  font: 400 11px/13px "Microsoft Sans Serif", "MS Sans Serif", Tahoma, Verdana, Arial, sans-serif;
+  color: #000000;
+}
+#props-ui .mnem {
+  text-decoration: underline;
+  text-underline-offset: 1px;
+}
+
+.prop-tabs {
+  position: relative;
+  height: 28px;
+}
+.prop-tab {
+  position: absolute;
+  top: 10px;
+  height: 18px;
+  padding: 0 6px;
+  margin: 0;
+  border: 0;
+  border-radius: 2px 2px 0 0;
+  background: #c0c0c0;
+  color: #000000;
+  font: inherit;
+  cursor: default;
+  pointer-events: auto;
+  z-index: 1;
+  box-shadow:
+    inset 1px 1px 0 #ffffff,
+    inset -1px 0 0 #000000,
+    inset -2px 0 0 #808080;
+}
+#tab-size { left: 6px; width: 36px; }
+#tab-sens { left: 42px; width: 61px; }
+
+.prop-tab.is-active {
+  top: 8px;
+  height: 21px;
+  z-index: 3;
+  padding-bottom: 2px;
+}
+#tab-size.is-active { left: 6px; width: 36px; }
+#tab-sens.is-active { left: 40px; width: 64px; }
+
+.prop-tab:focus { outline: none; }
+.prop-tab:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 3px 4px;
+  border: 1px dotted #000000;
+}
+
+.prop-panel {
+  position: absolute;
+  left: 6px;
+  top: 28px;
+  width: 261px;
+  height: 233px;
+  box-sizing: border-box;
+  background: #c0c0c0;
+  border-top: 1px solid #ffffff;
+  border-left: 1px solid #ffffff;
+  border-right: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+  box-shadow: inset -1px -1px 0 #808080;
+  z-index: 2;
+}
+
+.prop-page {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.prop-page[hidden] { display: none; }
+
+.prop-group {
+  position: absolute;
+  left: 15px;
+  width: 231px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #808080;
+  box-shadow: inset 1px 1px 0 #ffffff, 1px 1px 0 #ffffff;
+}
+.prop-group-1 { top: 19px; height: 87px; }
+.prop-group-2 { top: 120px; height: 89px; }
+
+.prop-group legend {
+  position: absolute;
+  left: 7px;
+  top: -7px;
+  padding: 0 3px;
+  background: #c0c0c0;
+  line-height: 13px;
+}
+
+.prop-lbl {
+  position: absolute;
+  top: 33px;
+  line-height: 13px;
+}
+.prop-lbl-l { left: 9px; }
+.prop-lbl-r { right: 9px; }
+
+.prop-slider {
+  position: absolute;
+  left: 48px;
+  top: 33px;
+  width: 137px;
+  height: 26px;
+  pointer-events: auto;
+  cursor: default;
+}
+.prop-slider:focus { outline: none; }
+.prop-slider:focus-visible {
+  outline: 1px dotted #000000;
+}
+
+.prop-track {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 137px;
+  height: 4px;
+  box-sizing: border-box;
+  background: #c0c0c0;
+  border-top: 1px solid #808080;
+  border-left: 1px solid #808080;
+  border-right: 1px solid #ffffff;
+  border-bottom: 1px solid #ffffff;
+  box-shadow: inset 0 1px 0 #000000;
+}
+
+.prop-tick {
+  position: absolute;
+  top: 23px;
+  width: 1px;
+  height: 2px;
+  background: #000000;
+}
+
+.prop-thumb {
+  position: absolute;
+  top: 1px;
+  width: 11px;
+  height: 21px;
+  background: url(assets/slider_thumb.png) no-repeat 0 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.prop-btn {
+  position: absolute;
+  top: 267px;
+  width: 75px;
+  height: 23px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000000;
+  font: inherit;
+  cursor: default;
+  pointer-events: auto;
+  box-shadow:
+    inset 1px 1px 0 #ffffff,
+    inset -1px -1px 0 #000000,
+    inset 2px 2px 0 #dfdfdf,
+    inset -2px -2px 0 #808080;
+}
+.prop-btn-ok {
+  left: 32px;
+  box-shadow:
+    inset 0 0 0 1px #000000,
+    inset 2px 2px 0 #ffffff,
+    inset -2px -2px 0 #000000,
+    inset 3px 3px 0 #dfdfdf,
+    inset -3px -3px 0 #808080;
+}
+.prop-btn-cancel { left: 113px; }
+.prop-btn-apply { left: 194px; }
+
+.prop-btn:not(:disabled):active {
+  padding: 1px 0 0 1px;
+  box-shadow:
+    inset 1px 1px 0 #000000,
+    inset -1px -1px 0 #ffffff,
+    inset 2px 2px 0 #808080;
+}
+.prop-btn-ok:not(:disabled):active {
+  box-shadow:
+    inset 0 0 0 1px #000000,
+    inset 2px 2px 0 #808080;
+}
+.prop-btn:disabled {
+  color: #808080;
+  text-shadow: 1px 1px 0 #ffffff;
+}
+.prop-btn:focus { outline: none; }
+.prop-btn:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px dotted #000000;
+}
+
+/* ---------- taskbar buttons (one per window) ---------- */
+#taskbar {
+  position: absolute;
+  left: 69px;
+  top: 744px;
+  width: 850px;
+  height: 22px;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+.task {
+  position: relative;
+  flex: none;
+  width: 160px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #c0c0c0;
+  box-shadow:
+    inset 1px 1px 0 #ffffff,
+    inset -1px -1px 0 #000000,
+    inset -2px -2px 0 #808080;
+  color: #000;
+  font: 11px/13px "Microsoft Sans Serif", "MS Sans Serif", Tahoma, Verdana, Arial, sans-serif;
+  text-align: left;
+  pointer-events: auto;
+  cursor: default;
+  -webkit-font-smoothing: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.task .task-icon {
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  width: 13px;
+  height: 13px;
+  image-rendering: pixelated;
+}
+.task .label {
+  position: absolute;
+  left: 22px;
+  top: 5px;
+  width: 132px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the active window's button is pressed in, with dithered face, bold text and content nudged 1px */
+.task.active {
+  background-color: #c0c0c0;
+  background-image: repeating-conic-gradient(#ffffff 0 25%, #c0c0c0 0 50%);
+  background-size: 2px 2px;
+  box-shadow:
+    inset 1px 1px 0 #000000,
+    inset -1px -1px 0 #ffffff,
+    inset 2px 2px 0 #808080,
+    inset 3px 3px 0 #ffffff;
+  font-weight: 700;
+}
+.task.active .task-icon { left: 4px; top: 5px; }
+.task.active .label { left: 23px; top: 6px; }
+.task:focus { outline: none; }
+.task:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px dotted #000;
+}
+
+/* ---------- Windows 98 context / option menus ---------- */
+#context-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 900;
+}
+
+.ctx-menu {
+  position: absolute;
+  min-width: 120px;
+  padding: 2px;
+  background: #c0c0c0;
+  border: 1px solid;
+  border-color: #dfdfdf #000000 #000000 #dfdfdf;
+  box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #808080;
+  pointer-events: auto;
+  font: 400 11px/16px "Microsoft Sans Serif", "MS Sans Serif", Tahoma, Verdana, Arial, sans-serif;
+  color: #000000;
+}
+
+.ctx-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 18px 0 18px;
+  white-space: nowrap;
+  cursor: default;
+}
+.ctx-item.is-active {
+  background: #000080;
+  color: #ffffff;
+}
+.ctx-item.is-disabled {
+  color: #808080;
+  text-shadow: 1px 1px 0 #ffffff;
+}
+.ctx-item .ctx-mnem {
+  text-decoration: underline;
+  text-underline-offset: 1px;
+}
+
+.ctx-check {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 7px;
+  height: 7px;
+}
+.ctx-arrow {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 4px;
+  height: 7px;
+}
+
+.ctx-sep {
+  height: 0;
+  margin: 3px 2px;
+  border-top: 1px solid #808080;
+  border-bottom: 1px solid #ffffff;
+}
+
+/* ---------- Windows 98 "What's This?" help tooltip ---------- */
+#help-tip {
+  position: absolute;
+  max-width: 220px;
+  padding: 4px 6px;
+  background: #ffffe1;
+  color: #000000;
+  border: 1px solid #000000;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+  font: 400 11px/14px "Microsoft Sans Serif", "MS Sans Serif", Tahoma, Verdana, Arial, sans-serif;
+  pointer-events: none;
+  z-index: 950;
+}

@@ -1,0 +1,7 @@
+# Localhost dev launcher (not needed on GitHub Pages)
+server.js
+start.bat
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db

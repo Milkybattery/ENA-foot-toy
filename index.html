@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ENA</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage">
+    <main id="desktop" aria-label="ENA desktop">
+      <img class="bg" src="assets/BG.png" width="1024" height="768" alt="">
+
+      <div id="taskbar" role="toolbar" aria-label="Taskbar"></div>
+
+      <!--
+        One .win per window. data-x / data-y = where the window sits on the 1024x768 desktop.
+        The optional .child image is the "body part" that rides on the window: left/top are
+        its offset from the window's top-left corner. Stacking order = order in this file
+        (first = bottom), which reproduces the original screenshot.
+        Taskbar buttons are created from data-title, in the order of data-task.
+      -->
+      <div id="windows">
+        <div class="win" data-id="props" data-title="ENA Properties" data-task="5"
+             data-x="746" data-y="418" style="width:278px;height:321px" role="group" aria-label="ENA Properties window">
+          <div class="win-frame win-frame-gray">
+            <div class="win-titlebar">
+              <span class="win-title">ENA Properties</span>
+              <div class="win-btns">
+                <button type="button" class="win-btn" data-action="help" aria-label="Help"><img src="assets/icon_help.png" width="6" height="9" alt=""></button>
+                <button type="button" class="win-btn" data-action="close" aria-label="Close"><img src="assets/icon_close.png" width="8" height="7" alt=""></button>
+              </div>
+            </div>
+            <div class="win-body" id="props-ui">
+              <div class="prop-tabs" role="tablist" aria-label="Properties sections">
+                <button type="button" class="prop-tab is-active" id="tab-size" data-tab="size" role="tab" aria-selected="true">Size</button>
+                <button type="button" class="prop-tab" id="tab-sens" data-tab="sensitivity" role="tab" aria-selected="false">Sensitivity</button>
+              </div>
+
+              <div class="prop-panel">
+                <div class="prop-page is-active" id="page-size" role="tabpanel" aria-labelledby="tab-size">
+                  <fieldset class="prop-group prop-group-1">
+                    <legend><span class="mnem">F</span>eet configuration</legend>
+                    <span class="prop-lbl prop-lbl-l">Small</span>
+                    <div class="prop-slider" data-prop="feetSize" role="slider" tabindex="0"
+                         aria-label="Feet configuration" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                      <div class="prop-track"></div>
+                      <div class="prop-tick" style="left:5px"></div>
+                      <div class="prop-tick" style="left:131px"></div>
+                      <div class="prop-thumb" style="left:63px"></div>
+                    </div>
+                    <span class="prop-lbl prop-lbl-r">Large</span>
+                  </fieldset>
+
+                  <fieldset class="prop-group prop-group-2">
+                    <legend><span class="mnem">C</span>ock configuration</legend>
+                    <span class="prop-lbl prop-lbl-l">Small</span>
+                    <div class="prop-slider" data-prop="cockSize" role="slider" tabindex="0"
+                         aria-label="Cock configuration" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                      <div class="prop-track"></div>
+                      <div class="prop-tick" style="left:5px"></div>
+                      <div class="prop-tick" style="left:131px"></div>
+                      <div class="prop-thumb" style="left:63px"></div>
+                    </div>
+                    <span class="prop-lbl prop-lbl-r">Large</span>
+                  </fieldset>
+                </div>
+
+                <div class="prop-page" id="page-sensitivity" role="tabpanel" aria-labelledby="tab-sens" hidden>
+                  <fieldset class="prop-group prop-group-1">
+                    <legend><span class="mnem">F</span>eet sensitivity</legend>
+                    <span class="prop-lbl prop-lbl-l">Low</span>
+                    <div class="prop-slider" data-prop="feetSens" role="slider" tabindex="0"
+                         aria-label="Feet sensitivity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                      <div class="prop-track"></div>
+                      <div class="prop-tick" style="left:5px"></div>
+                      <div class="prop-tick" style="left:131px"></div>
+                      <div class="prop-thumb" style="left:63px"></div>
+                    </div>
+                    <span class="prop-lbl prop-lbl-r">High</span>
+                  </fieldset>
+
+                  <fieldset class="prop-group prop-group-2">
+                    <legend><span class="mnem">C</span>ock sensitivity</legend>
+                    <span class="prop-lbl prop-lbl-l">Low</span>
+                    <div class="prop-slider" data-prop="cockSens" role="slider" tabindex="0"
+                         aria-label="Cock sensitivity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                      <div class="prop-track"></div>
+                      <div class="prop-tick" style="left:5px"></div>
+                      <div class="prop-tick" style="left:131px"></div>
+                      <div class="prop-thumb" style="left:63px"></div>
+                    </div>
+                    <span class="prop-lbl prop-lbl-r">High</span>
+                  </fieldset>
+                </div>
+              </div>
+
+              <div class="prop-actions">
+                <button type="button" class="prop-btn prop-btn-ok" id="btn-ok">OK</button>
+                <button type="button" class="prop-btn prop-btn-cancel" id="btn-cancel">Cancel</button>
+                <button type="button" class="prop-btn prop-btn-apply" id="btn-apply" disabled><span class="mnem">A</span>pply</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="win" data-id="heart" data-title="ENA Cock" data-task="4"
+             data-x="361" data-y="375" style="width:281px;height:321px" role="group" aria-label="ENA Cock window">
+          <div class="win-frame">
+            <div class="win-titlebar">
+              <span class="win-title">ENA Cock</span>
+              <div class="win-btns">
+                <button type="button" class="win-btn" data-action="help" aria-label="Help"><img src="assets/icon_help.png" width="6" height="9" alt=""></button>
+                <button type="button" class="win-btn" data-action="close" aria-label="Close"><img src="assets/icon_close.png" width="8" height="7" alt=""></button>
+              </div>
+            </div>
+            <div class="win-body"></div>
+          </div>
+          <img class="child" src="assets/heart.png" width="348" height="347" alt=""
+               data-origin-x="170" data-origin-y="168"
+               style="left:-26px;top:43px">
+        </div>
+
+        <div class="win" data-id="head" data-title="ENA" data-task="1" data-active
+             data-x="375" data-y="30" style="width:281px;height:321px" role="group" aria-label="ENA window">
+          <div class="win-frame">
+            <div class="win-titlebar">
+              <span class="win-title">ENA</span>
+              <div class="win-btns">
+                <button type="button" class="win-btn" data-action="help" aria-label="Help"><img src="assets/icon_help.png" width="6" height="9" alt=""></button>
+                <button type="button" class="win-btn" data-action="close" aria-label="Close"><img src="assets/icon_close.png" width="8" height="7" alt=""></button>
+              </div>
+            </div>
+            <div class="win-body"></div>
+          </div>
+          <img class="child" src="assets/head_1.png" width="135" height="171" alt=""
+               style="left:84px;top:83px">
+        </div>
+
+        <div class="win" data-id="foot_l" data-title="ENA Foot L" data-task="2"
+             data-x="59" data-y="227" style="width:281px;height:321px" role="group" aria-label="ENA Foot L window">
+          <div class="win-frame">
+            <div class="win-titlebar">
+              <span class="win-title">ENA Foot L</span>
+              <div class="win-btns">
+                <button type="button" class="win-btn" data-action="help" aria-label="Help"><img src="assets/icon_help.png" width="6" height="9" alt=""></button>
+                <button type="button" class="win-btn" data-action="close" aria-label="Close"><img src="assets/icon_close.png" width="8" height="7" alt=""></button>
+              </div>
+            </div>
+            <div class="win-body"></div>
+          </div>
+          <img class="child" src="assets/foot_L.png" width="400" height="683" alt=""
+               data-origin-x="166" data-origin-y="366"
+               style="left:-25px;top:-210px">
+        </div>
+
+        <div class="win" data-id="foot_r" data-title="ENA Foot R" data-task="3"
+             data-x="691" data-y="237" style="width:281px;height:321px" role="group" aria-label="ENA Foot R window">
+          <div class="win-frame">
+            <div class="win-titlebar">
+              <span class="win-title">ENA Foot R</span>
+              <div class="win-btns">
+                <button type="button" class="win-btn" data-action="help" aria-label="Help"><img src="assets/icon_help.png" width="6" height="9" alt=""></button>
+                <button type="button" class="win-btn" data-action="close" aria-label="Close"><img src="assets/icon_close.png" width="8" height="7" alt=""></button>
+              </div>
+            </div>
+            <div class="win-body"></div>
+          </div>
+          <img class="child" src="assets/foot_R.png" width="402" height="684" alt=""
+               data-origin-x="239" data-origin-y="377"
+               style="left:-102px;top:-221px">
+        </div>
+      </div>
+
+      <div id="context-layer" aria-hidden="true"></div>
+      <div id="help-tip" hidden role="tooltip"></div>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
