@@ -15,6 +15,7 @@
   const DRAG_SLOP = 3;         // px before a press turns into a drag
   const LONG_PRESS_MS = 550;   // touch: hold to open option menu
   const SLIDER_TRAVEL = 126;   // 137px track - 11px thumb
+  const DAZED_MS = 2600;       // unified duration for any Dazed phase
 
   const FACES = [
     { id: 'head_1', label: 'Neutral',  src: 'assets/head_1.png', w: 135, h: 171 },
@@ -246,10 +247,9 @@
     baseFaceId = faceId;
     stimulation = 0;
     wasShocked = false;
-    isDazed = false;
+    dazeMode = null;
     dazedEnterAt = 0;
-    dazedExitAt = 0;
-    slowDazeUntil = 0;
+    dazedUntil = 0;
     pendingStroke = 0;
     settingsConfusedUntil = 0;
     renderFace(faceId);
@@ -570,10 +570,9 @@
   const toyWins = ['foot_l', 'foot_r', 'heart'].map((id) => winById.get(id)).filter(Boolean);
   let stimulation = 0;       // 0..100
   let wasShocked = false;
-  let isDazed = false;
+  let dazeMode = null;       // 'slowdown' | 'rest' | null
   let dazedEnterAt = 0;
-  let dazedExitAt = 0;
-  let slowDazeUntil = 0;
+  let dazedUntil = 0;
   let lastRubAt = 0;
   let lastFastAt = 0;
   let pendingStroke = 0;
@@ -589,10 +588,10 @@
 
   function sensitivityScale(sens) {
     if (sens <= 0) return 0;
-    // Calm base sensitivity at 50% (0.28x), scaling up to 1.25x at High (100%)
+    // Balanced base sensitivity at 50% (0.42x), scaling up to 1.35x at High (100%)
     return sens <= 50
-      ? (sens / 50) * 0.28
-      : 0.28 + ((sens - 50) / 50) * 0.97;
+      ? (sens / 50) * 0.42
+      : 0.42 + ((sens - 50) / 50) * 0.93;
   }
 
   function gaussian2D(nx, ny, cx, cy, sx, sy) {
@@ -647,13 +646,15 @@
       return 'head_2'; // Confused
     }
     // 2. Shocked always takes top priority among tickle faces
-    if (stimulation >= 72) return 'head_4'; // Shocked
-    // 3. After slowing down from Shocked while still rubbing, briefly go Dazed before checking Nervous
-    if (rub && slowDazeUntil && now < slowDazeUntil) return 'head_5';
+    if (stimulation >= 68) return 'head_4'; // Shocked
+    // 3. Slowdown Dazed after Shocked while still rubbing
+    if (rub && dazeMode === 'slowdown' && now < dazedUntil) return 'head_5';
     const rubReady = Boolean(rub && now - rub.startedAt >= 280);
     if (stimulation >= 30 || rubReady) return 'head_3'; // Nervous
-    // 4. Dazed acts as a temporary alternative neutral once settled, then reverts to Neutral
-    if (isDazed && (!dazedEnterAt || now >= dazedEnterAt)) return 'head_5';
+    // 4. Resting Dazed (if released from Shocked/Dazed), then reverts to Neutral
+    if (dazeMode === 'rest' && now < dazedUntil && (!dazedEnterAt || now >= dazedEnterAt)) {
+      return 'head_5';
+    }
     return baseFaceId; // Neutral (or user-selected resting face)
   }
 
@@ -665,7 +666,7 @@
     if (stimRaf) return;
     const now = performance.now();
     const anyHeat = toyWins.some((w) => w.child && w.child.heat > 0.001);
-    if (!rub && !isDazed && stimulation <= 0 && !anyHeat && !isMessingWithSettings(now)) return;
+    if (!rub && !dazeMode && stimulation <= 0 && !anyHeat && !isMessingWithSettings(now)) return;
     lastTick = now;
     stimRaf = requestAnimationFrame(stepStimLoop);
   }
@@ -674,13 +675,8 @@
     if (amount <= 0) return;
     stimulation = clamp(stimulation + amount, 0, 100);
     lastRubAt = now;
-    if (stimulation >= 72) {
+    if (stimulation >= 68) {
       wasShocked = true;
-    }
-    if (stimulation >= 100) {
-      isDazed = true;
-      dazedEnterAt = 0;
-      dazedExitAt = 0;
     }
     updateFaceFromStimulation();
     scheduleStimLoop();
@@ -692,11 +688,16 @@
     lastTick = now;
 
     if (rub) {
+      if (dazeMode === 'rest' && now - rub.startedAt >= 280) {
+        dazeMode = null;
+        dazedEnterAt = 0;
+        dazedUntil = 0;
+      }
+
       const sens = getSensitivityForWindow(rub.w);
       const sensMult = sensitivityScale(sens);
       if (sensMult > 0 && pendingStroke > 0) {
-        // Rate-limit stroke gain so Shocked requires genuinely prolonged aggressive scrubbing
-        const maxRate = 24 * sensMult * (rub.lastSpot || 1);
+        const maxRate = 38 * sensMult * (rub.lastSpot || 1);
         const gain = Math.min(pendingStroke, maxRate * dt);
         pendingStroke = Math.max(0, pendingStroke - gain) * Math.pow(0.15, dt);
         addStimulation(gain, now);
@@ -704,39 +705,33 @@
         pendingStroke = 0;
       }
 
-      // If she's Shocked and you slow down while still rubbing, go Dazed for ~2s before checking Nervous
+      // If she's Shocked and you slow down while still rubbing, go Dazed briefly before checking Nervous
       if (stimulation > 48 && now - lastFastAt >= 350) {
         stimulation = Math.max(48, stimulation - 36 * dt);
-        if (wasShocked && stimulation < 72) {
+        if (wasShocked && stimulation < 68) {
           wasShocked = false;
           stimulation = 48;
-          slowDazeUntil = now + 2000;
+          dazeMode = 'slowdown';
+          dazedEnterAt = 0;
+          dazedUntil = now + DAZED_MS;
         }
       }
-      if (slowDazeUntil && now >= slowDazeUntil) {
-        slowDazeUntil = 0;
-      }
-      if (isDazed) {
-        dazedEnterAt = 0;
-        dazedExitAt = 0;
+      if (dazeMode === 'slowdown' && now >= dazedUntil) {
+        dazeMode = null;
+        dazedUntil = 0;
       }
       updateFaceFromStimulation();
     } else {
       pendingStroke = 0;
-      slowDazeUntil = 0;
-      if (isDazed) {
-        // Hold Shocked briefly (~500ms) after release, then go straight to Dazed for ~3.5s
-        if (!dazedEnterAt) {
-          dazedEnterAt = stimulation >= 72 ? now + 500 : now;
-          dazedExitAt = dazedEnterAt + 3500;
-        }
-        if (now >= dazedEnterAt) {
+      if (dazeMode === 'rest') {
+        if (dazedEnterAt && now >= dazedEnterAt) {
+          dazedEnterAt = 0;
           stimulation = 0;
         }
-        if (now >= dazedExitAt) {
-          isDazed = false;
+        if (now >= dazedUntil) {
+          dazeMode = null;
           dazedEnterAt = 0;
-          dazedExitAt = 0;
+          dazedUntil = 0;
         }
       } else if (stimulation > 0 && now - lastRubAt >= 1200) {
         // Lingering delay before Nervous -> Neutral
@@ -775,7 +770,7 @@
       applyChildTransform(c);
     });
 
-    if (rub || isDazed || stimulation > 0 || anyHeat || isMessingWithSettings(now)) {
+    if (rub || dazeMode || stimulation > 0 || anyHeat || isMessingWithSettings(now)) {
       stimRaf = requestAnimationFrame(stepStimLoop);
     }
   }
@@ -783,16 +778,28 @@
   function endRub() {
     if (rub && desktop.hasPointerCapture(rub.id)) desktop.releasePointerCapture(rub.id);
     const now = performance.now();
-    slowDazeUntil = 0;
-    wasShocked = false;
     pendingStroke = 0;
-    if (isDazed) {
-      dazedEnterAt = stimulation >= 72 ? now + 500 : now;
-      dazedExitAt = dazedEnterAt + 3500;
-      if (stimulation < 72) stimulation = 0;
-    } else if (rub) {
-      if (now - rub.startedAt >= 280 && stimulation < 34) {
-        stimulation = 34; // brief linger in Nervous before decaying to Neutral
+    wasShocked = false;
+
+    if (stimulation >= 68) {
+      // Ended in Shocked -> brief Shocked hold, then unified Dazed -> Neutral
+      dazeMode = 'rest';
+      dazedEnterAt = now + 450;
+      dazedUntil = dazedEnterAt + DAZED_MS;
+    } else if (dazeMode === 'slowdown' && now < dazedUntil) {
+      // Released while already in slowdown Dazed -> finish remaining Dazed, then Neutral
+      dazeMode = 'rest';
+      dazedEnterAt = 0;
+      stimulation = 0;
+    } else if (dazeMode === 'rest' && now < dazedUntil) {
+      // Brief tap < 280ms during resting Dazed -> keep resting until timer ends
+    } else {
+      // Ended in Nervous (or before) -> stay Nervous -> Neutral (never Dazed)
+      dazeMode = null;
+      dazedEnterAt = 0;
+      dazedUntil = 0;
+      if (rub && now - rub.startedAt >= 280 && stimulation < 34) {
+        stimulation = 34;
       }
       lastRubAt = now;
     }
@@ -1205,17 +1212,20 @@
           const spot = getSpotMultiplier(rub.w, p);
           rub.lastSpot = spot;
           const speed = dist / dtMove; // px/sec: aggressiveness of mouse motion
-          const aggr = clamp(Math.pow(speed / 800, 2.0), 0.02, 2.0);
+          const aggr = clamp(Math.pow(speed / 650, 1.85), 0.03, 2.2);
           const vertRatio = Math.abs(dy) / dist;
           const dirWeight = 0.20 + 0.80 * vertRatio;
           const dot = dx * rub.vx + dy * rub.vy;
           const reversalBoost = dot < 0 ? 1.25 : 1.0;
-          const isFast = speed >= 600 && vertRatio >= 0.45;
+          const isFast = speed >= 500 && vertRatio >= 0.45;
           if (isFast) {
             lastFastAt = now;
-            slowDazeUntil = 0;
+            if (dazeMode === 'slowdown') {
+              dazeMode = null;
+              dazedUntil = 0;
+            }
           }
-          pendingStroke += Math.min(dist, 48) * 0.015 * aggr * dirWeight * spot * reversalBoost * sensitivityScale(sens);
+          pendingStroke += Math.min(dist, 48) * 0.024 * aggr * dirWeight * spot * reversalBoost * sensitivityScale(sens);
           lastRubAt = now;
           scheduleStimLoop();
         }
