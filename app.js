@@ -16,6 +16,7 @@
   const LONG_PRESS_MS = 550;   // touch: hold to open option menu
   const SLIDER_TRAVEL = 126;   // 137px track - 11px thumb
   const DAZED_MS = 2600;       // unified duration for any Dazed phase
+  const STORAGE_KEY = 'ena-desktop-state-v1';
 
   const FACES = [
     { id: 'head_1', label: 'Neutral',  src: 'assets/head_1.png', w: 135, h: 171 },
@@ -159,6 +160,7 @@
   function activate(w) {
     raise(w);
     setActive(w);
+    saveState();
   }
 
   /* ------------------------------------------------------------------ *
@@ -253,6 +255,7 @@
     pendingStroke = 0;
     settingsConfusedUntil = 0;
     renderFace(faceId);
+    saveState();
   }
 
   function childLocalCoords(c, lx, ly) {
@@ -306,6 +309,7 @@
       setActive(next || null);
     }
     w.el.classList.add('is-min');
+    saveState();
   }
 
   function restore(w) {
@@ -381,6 +385,94 @@
 
   const saved = { feetSize: 50, cockSize: 50, feetSens: 50, cockSens: 50 };
   let draft = { ...saved };
+  let activeTab = 'size';
+  let stateReady = false;
+
+  function saveState() {
+    if (!stateReady) return;
+    try {
+      const payload = {
+        settings: { ...saved },
+        activeTab,
+        baseFaceId,
+        order: order.map((w) => w.id),
+        activeId: active ? active.id : null,
+        windows: Object.fromEntries(
+          wins.map((w) => [w.id, { x: w.x, y: w.y, minimized: w.minimized }])
+        ),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage errors (e.g. private browsing / restricted origin)
+    }
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return;
+
+      if (data.settings && typeof data.settings === 'object') {
+        ['feetSize', 'cockSize', 'feetSens', 'cockSens'].forEach((k) => {
+          const v = Number(data.settings[k]);
+          if (Number.isFinite(v)) saved[k] = Math.round(clamp(v, 0, 100));
+        });
+        draft = { ...saved };
+      }
+
+      if (data.activeTab === 'size' || data.activeTab === 'sensitivity') {
+        activeTab = data.activeTab;
+      }
+
+      if (typeof data.baseFaceId === 'string' && FACES.some((f) => f.id === data.baseFaceId)) {
+        baseFaceId = data.baseFaceId;
+      }
+
+      if (data.windows && typeof data.windows === 'object') {
+        wins.forEach((w) => {
+          const st = data.windows[w.id];
+          if (!st || typeof st !== 'object') return;
+          if (Number.isFinite(Number(st.x)) && Number.isFinite(Number(st.y))) {
+            setPos(w, Number(st.x), Number(st.y));
+          }
+          w.minimized = Boolean(st.minimized);
+          w.el.classList.toggle('is-min', w.minimized);
+        });
+      }
+
+      if (Array.isArray(data.order)) {
+        const seen = new Set();
+        const nextOrder = [];
+        data.order.forEach((id) => {
+          const w = winById.get(id);
+          if (w && !seen.has(w)) {
+            seen.add(w);
+            nextOrder.push(w);
+          }
+        });
+        wins.forEach((w) => {
+          if (!seen.has(w)) nextOrder.push(w);
+        });
+        order = nextOrder;
+        applyZ();
+      }
+
+      if (data.activeId === null) {
+        setActive(null);
+      } else if (typeof data.activeId === 'string') {
+        const aw = winById.get(data.activeId);
+        if (aw && !aw.minimized) setActive(aw);
+        else {
+          const fallback = order.slice().reverse().find((o) => !o.minimized) || null;
+          setActive(fallback);
+        }
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+  }
 
   function sliderToScale(val) {
     // 0 -> 0.5x, 50 -> 1.0x (exact original), 100 -> 1.65x
@@ -447,6 +539,7 @@
   }
 
   function switchTab(tabName) {
+    activeTab = tabName;
     tabBtns.forEach((b) => {
       const on = b.dataset.tab === tabName;
       b.classList.toggle('is-active', on);
@@ -457,6 +550,7 @@
       page.classList.toggle('is-active', on);
       page.hidden = !on;
     });
+    saveState();
   }
 
   tabBtns.forEach((btn) => {
@@ -536,6 +630,7 @@
     Object.assign(saved, draft);
     syncPropsUI();
     clearSettingsMessing();
+    saveState();
   }
 
   function cancelProps() {
@@ -560,8 +655,12 @@
     cancelProps();
   });
 
+  loadState();
+  switchTab(activeTab);
+  renderFace(baseFaceId);
   syncPropsUI();
   applySettings(draft);
+  stateReady = true;
 
   /* ------------------------------------------------------------------ *
    * Massage system -> aggressive vertical motion, hotspots, wiggle,
@@ -677,6 +776,10 @@
     lastRubAt = now;
     if (stimulation >= 68) {
       wasShocked = true;
+      if (dazeMode === 'slowdown') {
+        dazeMode = null;
+        dazedUntil = 0;
+      }
     }
     updateFaceFromStimulation();
     scheduleStimLoop();
@@ -733,9 +836,9 @@
           dazedEnterAt = 0;
           dazedUntil = 0;
         }
-      } else if (stimulation > 0 && now - lastRubAt >= 1200) {
-        // Lingering delay before Nervous -> Neutral
-        stimulation = Math.max(0, stimulation - 14 * dt);
+      } else if (stimulation > 0 && now - lastRubAt >= 750) {
+        // Remain Nervous briefly (~0.75s + decay) after tickling ends before returning to Neutral
+        stimulation = Math.max(0, stimulation - 22 * dt);
       }
       updateFaceFromStimulation();
     }
@@ -784,7 +887,7 @@
     if (stimulation >= 68) {
       // Ended in Shocked -> brief Shocked hold, then unified Dazed -> Neutral
       dazeMode = 'rest';
-      dazedEnterAt = now + 450;
+      dazedEnterAt = now + 550;
       dazedUntil = dazedEnterAt + DAZED_MS;
     } else if (dazeMode === 'slowdown' && now < dazedUntil) {
       // Released while already in slowdown Dazed -> finish remaining Dazed, then Neutral
@@ -1099,6 +1202,7 @@
     if (!moveTarget) return;
     moveTarget = null;
     desktop.classList.remove('is-moving');
+    saveState();
   }
 
   function startMoveMode(w) {
@@ -1112,8 +1216,10 @@
 
   function endDrag() {
     clearTimeout(longPress);
+    const wasMoved = Boolean(drag && drag.moved);
     if (drag && desktop.hasPointerCapture(drag.id)) desktop.releasePointerCapture(drag.id);
     drag = null;
+    if (wasMoved) saveState();
   }
 
   desktop.addEventListener('pointerdown', (e) => {
@@ -1220,10 +1326,6 @@
           const isFast = speed >= 500 && vertRatio >= 0.45;
           if (isFast) {
             lastFastAt = now;
-            if (dazeMode === 'slowdown') {
-              dazeMode = null;
-              dazedUntil = 0;
-            }
           }
           pendingStroke += Math.min(dist, 48) * 0.024 * aggr * dirWeight * spot * reversalBoost * sensitivityScale(sens);
           lastRubAt = now;
