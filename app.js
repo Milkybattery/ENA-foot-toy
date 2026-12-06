@@ -117,7 +117,6 @@
         oy: Number.isFinite(oy) ? oy : ch / 2,
         scale: 1,
         rot: 0,
-        pulse: 1,
         heat: 0,
         phase: 0,
         mask: null,
@@ -259,7 +258,7 @@
   }
 
   function childLocalCoords(c, lx, ly) {
-    const s = (c.scale || 1) * (c.pulse || 1);
+    const s = c.scale || 1;
     let rx = lx - c.dx - c.ox;
     let ry = ly - c.dy - c.oy;
     if (c.rot) {
@@ -482,12 +481,14 @@
   }
 
   function applyChildTransform(c) {
-    const s = (c.scale || 1) * (c.pulse || 1);
+    const s = c.scale || 1;
     const r = c.rot || 0;
     if (s === 1 && r === 0) {
       c.el.style.transform = '';
     } else if (r === 0) {
       c.el.style.transform = `scale(${s})`;
+    } else if (s === 1) {
+      c.el.style.transform = `rotate(${r.toFixed(3)}deg)`;
     } else {
       c.el.style.transform = `scale(${s}) rotate(${r.toFixed(3)}deg)`;
     }
@@ -862,13 +863,10 @@
         const speed = 10 + 18 * stimLevel; // rad/s
         c.phase += dt * speed;
         const degMax = 0.6 + 4.4 * intensity;
-        const pulseMax = 0.005 + 0.032 * intensity;
         c.rot = Math.sin(c.phase) * degMax;
-        c.pulse = 1 + Math.sin(c.phase * 1.7 + 0.7) * pulseMax;
       } else {
         c.heat = 0;
         c.rot = 0;
-        c.pulse = 1;
       }
       applyChildTransform(c);
     });
